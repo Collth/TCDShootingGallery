@@ -33,8 +33,25 @@ for cls in (unreal.DirectionalLight, unreal.SkyAtmosphere, unreal.SkyLight, unre
     a = actors.spawn_actor_from_class(cls, unreal.Vector(0, 0, 0), unreal.Rotator(0, -40, -30))
     if cls is unreal.SkyLight:
         a.light_component.set_editor_property("real_time_capture", True)
-    if cls is unreal.DirectionalLight:
+    if cls is unreal.DirectionalLight:  # overcast: weak, very soft sun
         a.light_component.set_editor_property("atmosphere_sun_light", True)
+        a.light_component.set_editor_property("intensity", 2.5)
+        a.light_component.set_editor_property("light_source_angle", 25.0)
+    if cls is unreal.ExponentialHeightFog:  # grey haze hides the horizon
+        fog = a.get_component_by_class(unreal.ExponentialHeightFogComponent)
+        fog.set_editor_property("fog_density", 0.08)
+        fog.set_editor_property("fog_height_falloff", 0.08)
+        fog.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.42, 0.43, 0.45, 1.0))
+
+# Fixed exposure instead of auto exposure, so the concrete reads light grey like the Sketchfab preview.
+pp = actors.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
+pp.set_editor_property("unbound", True)
+settings = pp.get_editor_property("settings")
+for k, v in {"override_auto_exposure_method": True, "auto_exposure_method": unreal.AutoExposureMethod.AEM_MANUAL,
+             "override_auto_exposure_bias": True, "auto_exposure_bias": 10.0,
+             "override_color_saturation": True, "color_saturation": unreal.Vector4(0.85, 0.85, 0.85, 1.0)}.items():
+    settings.set_editor_property(k, v)
+pp.set_editor_property("settings", settings)
 
 before = {a.get_path_name() for a in actors.get_all_level_actors()}
 params = unreal.ImportAssetParameters()
