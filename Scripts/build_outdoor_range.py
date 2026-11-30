@@ -1,12 +1,17 @@
 """Build Lvl_Outdoor from an FBX/GLB scene, and an empty Lvl_MainMenu for the range picker.
 
 Run with the editor closed:
-UnrealEditor-Cmd.exe TCDShootingGallery.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin -script="<abs path to this file> <abs path to model>"
+UnrealEditor-Cmd.exe TCDShootingGallery.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin -script="<abs path to this file> <abs path to model> [<abs path to textures folder>]"
+Delete Content/OutdoorRange first to rebuild.
 """
+import os
 import sys
 import unreal
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\shrey\Downloads\shooting+env.FBX"
+SRC = sys.argv[1]
+TEX_DIR = sys.argv[2] if len(sys.argv) > 2 else ""
+# The FBX does not link its textures: material slot name -> image file in TEX_DIR.
+SLOT_TEXTURES = {"buildings": "Atlas_by_Hamza.png", "road": "road.jpg", "ground": "ground.jpg"}
 DEST = "/Game/OutdoorRange"
 OUTDOOR_MAP = "/Game/OutdoorRange/Lvl_Outdoor"
 MENU_MAP = "/Game/Menu/Lvl_MainMenu"
@@ -63,7 +68,45 @@ for path in unreal.EditorAssetLibrary.list_assets(DEST, recursive=True):
         unreal.EditorAssetLibrary.save_loaded_asset(asset, only_if_is_dirty=False)
         meshes += 1
 
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+mel = unreal.MaterialEditingLibrary
+materials = {}
+for slot, image in SLOT_TEXTURES.items():
+    path = os.path.join(TEX_DIR, image)
+    if not TEX_DIR or not os.path.isfile(path):
+        continue
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", path)
+    task.set_editor_property("destination_path", f"{DEST}/Textures")
+    task.set_editor_property("automated", True)
+    task.set_editor_property("save", True)
+    tools.import_asset_tasks([task])
+    tex = unreal.EditorAssetLibrary.load_asset(task.get_editor_property("imported_object_paths")[0])
+    mat = tools.create_asset(f"M_{slot.capitalize()}", f"{DEST}/Materials", unreal.Material, unreal.MaterialFactoryNew())
+    sample = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -400, 0)
+    sample.set_editor_property("texture", tex)
+    mel.connect_material_property(sample, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    mat.set_editor_property("two_sided", True)  # Blender export: the ground's normals face down
+    mel.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    materials[slot] = mat
+
+textured = 0
+for a in kept:
+    for comp in a.get_components_by_class(unreal.StaticMeshComponent):
+        mesh = comp.static_mesh
+        for i, sm in enumerate(mesh.get_editor_property("static_materials")):
+            names = {str(sm.get_editor_property("material_slot_name")).lower()}
+            if sm.get_editor_property("material_interface"):
+                names.add(sm.get_editor_property("material_interface").get_name().lower())
+            mat = next((materials[k] for k in materials if k in names), None)
+            if mat:
+                mesh.set_material(i, mat)
+                textured += 1
+        unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+
 # PlayerStart on top of the widest piece (assumed to be the ground), at its centre.
+# shortcut: the centre can land inside a building (it did for small_map.fbx; moved by hand to 0,-2006), trace for open ground if this gets rerun often.
 def footprint(a):
     _, ext = a.get_actor_bounds(False)
     return ext.x * ext.y
@@ -76,4 +119,5 @@ levels.save_current_level()
 unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 lo = [a.get_actor_bounds(False) for a in kept]
 unreal.log(f"build_outdoor_range: {len(kept)} mesh actors, {len(new) - len(kept)} empties removed, {meshes} meshes "
+           f"{len(materials)} materials, {textured} slots textured, "
            f"complex-as-simple, ground={ground.get_actor_label()} ext={g_ext}, PlayerStart at {start}")
