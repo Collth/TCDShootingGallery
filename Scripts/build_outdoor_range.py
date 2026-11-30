@@ -105,14 +105,23 @@ for a in kept:
                 textured += 1
         unreal.EditorAssetLibrary.save_loaded_asset(mesh)
 
-# PlayerStart on top of the widest piece (assumed to be the ground), at its centre.
-# shortcut: the centre can land inside a building (it did for small_map.fbx; moved by hand to 0,-2006), trace for open ground if this gets rerun often.
+# PlayerStart on the widest piece (assumed to be the ground), at the open spot nearest its centre.
 def footprint(a):
     _, ext = a.get_actor_bounds(False)
     return ext.x * ext.y
 ground = max(kept, key=footprint)
 g_origin, g_ext = ground.get_actor_bounds(False)
-start = unreal.Vector(g_origin.x, g_origin.y, g_origin.z + g_ext.z + 100.0)
+others = [a.get_actor_bounds(False) for a in kept if a != ground]
+
+
+def blocked(x, y, margin=150.0):
+    return any(abs(x - o.x) < e.x + margin and abs(y - o.y) < e.y + margin for o, e in others)
+
+
+candidates = sorted(((g_origin.x + dx, g_origin.y + dy) for dx in range(-4000, 4001, 250) for dy in range(-4000, 4001, 250)),
+                    key=lambda p: (p[0] - g_origin.x) ** 2 + (p[1] - g_origin.y) ** 2)
+x, y = next((p for p in candidates if not blocked(*p)), (g_origin.x, g_origin.y))
+start = unreal.Vector(x, y, g_origin.z + g_ext.z + 100.0)
 actors.spawn_actor_from_class(unreal.PlayerStart, start)
 
 levels.save_current_level()
