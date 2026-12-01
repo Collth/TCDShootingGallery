@@ -39,6 +39,22 @@ Local commits: `538bd9e` copy-in, `8a3d333` Phase 1, `87b0631` Phase 2, then the
 
 ---
 
+## Update 2026-12-01 ~15:09 (weapon movement physics, LOCAL ONLY)
+- **Added to `AC_WeaponSystem`:** `UpdateSway` / `UpdateSway2`, called every Tick and applied to the gun/rig offset in `UpdateViewKick` (never the camera).
+- **"Sway" category tunables:** BobAmp 0.6, BobFreq 1.8, LookSwayAmt 1.0, SwayStiff 120, SwayDamp 18, LandJolt 0.06, BreathAmp 0.15.
+- **Done:**
+  - Walk-bob figure-8 (sideways at step frequency, vertical at twice it), scaled by ground speed and GunMass.
+  - Look sway: the gun lags and counter-rotates from yaw/pitch rate, more for heavy guns.
+  - Jump dip and landing jolt scaled by fall speed.
+  - Idle breathing.
+  - ADS cuts bob and look sway by 70%.
+  - Everything goes through one spring-damper. The spring time step is clamped to 0.02 s, because it exploded at the editor's throttled 3 fps.
+- **Test status:** in PIE it's stable with no errors and an idle offset of about 0.05 cm. Walking, turning and jumping weren't tested (input can't be held from the tools). **Please test by hand.**
+- **Not done:**
+  - Scoped figure-8 aim drift, and Left Shift hold-breath (3 s, then a stronger sway).
+  - Sway in hand mode: `UpdateViewKick` only drives the rig in camera mode. For hand mode, feed SwayLoc/SwayRot into ABP_WeaponArms KickOffset/KickRotation.
+  - Mouse-wheel polish.
+
 ## Update 2026-12-01 ~14:56 (fix session, LOCAL ONLY)
 - **Fixed — attachment keys dead:** the new mappings had never been saved to `IMC_Weapons` (the Python `map_key` change wasn't marked dirty). They're re-added and saved.
 - **New key layout:** T = silencer, U = sight cycle (Iron → 1.5x → 2-4x → 4-8x → Iron), G = grip, L = flashlight, D-pad Up = sight, D-pad Down = silencer, mouse wheel = scope zoom, P = PiP/overlay. Verified in PIE: T and U work.
