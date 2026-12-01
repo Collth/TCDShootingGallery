@@ -39,6 +39,21 @@ Local commits: `538bd9e` copy-in, `8a3d333` Phase 1, `87b0631` Phase 2, then the
 
 ---
 
+## Update 2026-12-01 ~14:56 (fix session, LOCAL ONLY)
+- **Fixed — attachment keys dead:** the new mappings had never been saved to `IMC_Weapons` (the Python `map_key` change wasn't marked dirty). They're re-added and saved.
+- **New key layout:** T = silencer, U = sight cycle (Iron → 1.5x → 2-4x → 4-8x → Iron), G = grip, L = flashlight, D-pad Up = sight, D-pad Down = silencer, mouse wheel = scope zoom, P = PiP/overlay. Verified in PIE: T and U work.
+- **Fixed — table pickups:** using the same attachment pickup again now removes it (toggle). The HUD line updates from the gun's state.
+- **Fixed — Scope 2-4x black:** the lens disc sat inside the tube behind the dark eyepiece glass. It's now placed at the rear of each scope (2-4x x = -14.2, 4-8x x = -12.5). Verified in PIE: magnified live view.
+- **Scope 1.5x (not verified):** it no longer renders a render target. While aiming, the scope mesh is hidden and the dot crosshair stays visible (red-dot style).
+- **Outdoor black areas (not verified outdoors):**
+  - The capture now keeps fog, volumetric fog, eye adaptation, sky, atmosphere and sky light, with FinalColor LDR.
+  - Lumen GI and reflections stay off for performance.
+  - If outdoor shadows still look black through the scope, re-enable `LumenGlobalIllumination` in ScopeCapture's ShowFlagSettings on `BP_WeaponBase`.
+- **Not done:**
+  - Wheel zoom polish: one step per notch, an "x" label and `zoom.wav`. The current code steps the zoom index once per Triggered event.
+  - Copying the player camera's exact exposure settings to the capture.
+  - The earlier Phase 3 checks and Phase 4 docs.
+
 # NEXT STEPS: read this first (handover for a new Claude session)
 
 Owner: Daksh (dakshSingla1904). Role: guns, shooting, physics, gun sounds, crosshair/scope.
