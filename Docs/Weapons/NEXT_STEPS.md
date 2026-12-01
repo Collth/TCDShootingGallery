@@ -1,3 +1,44 @@
+# PROGRESS (2026-12-01, paused for usage limit; LOCAL ONLY, nothing pushed)
+
+Branch `daksh-integration` (local, no upstream) made from `origin/master`. NO push / PR / merge until Daksh has tested in Unreal.
+Local commits: `538bd9e` copy-in, `8a3d333` Phase 1, `87b0631` Phase 2, then the Phase 3 WIP commit.
+
+**Phase 1, integration: DONE.**
+- `AC_WeaponSystem` is on `BP_FirstPersonCharacter`; per-level mode (Lvl_FirstPerson = Arcade).
+- 13 pickups are on the indoor `WoodenTable`; `BP_WeaponTable` is placed in `Lvl_Outdoor`.
+- Range targets are tagged `Target`/`TGroupN` (head = `WeakPoint`) and react through `BP_TargetKnock`.
+- `BP_WobbleTarget` implements `BPI_Shootable`. 137 metal props are tagged `Metal`.
+
+**Phase 2, recoil: DONE.**
+- `RecoilScale` 2.5, gun kick in camera mode, crosshair spread, per-gun `EjectPort`.
+- Ricochet verified in PIE.
+- Fixed: `bAutoActivate` and pruned `GetCurrentWeapon`/`FindArms`.
+
+**Phase 3, Prompt C: MOSTLY DONE, not fully verified.**
+- **Working in PIE:**
+  - ADS (0.15 s blend, FOV, gun to centre, `IMC_ADSLook` at 0.55 sensitivity, crosshair hidden).
+  - Recoil −30% when aiming, grip −25%, spread −30%.
+  - T/U/G/L toggles and the HUD attachment line.
+  - PiP scope (`RT_Scope` 512, `M_ScopeLens` masked lens with crosshair, vignette and 100/200/300 m drop marks; capture only while aiming).
+  - P switches to the overlay fallback.
+- **Half-done or unverified:**
+  1. After the last change (scope back to yaw 0, lens at x −12.5), I haven't re-checked ADS through Scope_1 and the PiP scopes with a screenshot.
+  2. Iron-sight heights (`IronSightZ` 0.2 default, 0.4 for pistols) are estimated from two guns only. SMG, Bullpup, Shotgun and Revolver need a look.
+  3. Untested in PIE: mouse-wheel zoom, D-pad Up/Down, and attachment pickups on the table (E on Silencer/Scope/Grip/Flashlight).
+  4. Visual check needed for silencer, grip and flashlight placement on all 7 guns.
+  5. FPS can't be measured from automation (the editor throttles in the background). Measure by hand with `stat fps`, PiP on and off.
+- **Problems found:**
+  - The DSL prunes impure user functions used inline: always `bind` them first.
+  - `set_actor_transform` without rotation resets rotation.
+  - World Partition actors save only via "Save Current Level".
+
+**Next:**
+1. Finish the Phase 3 checks above.
+2. Phase 4 docs: STATUS, INTEGRATION, ARCHITECTURE, plus a "When Nandini's characters arrive" checklist.
+3. Final control list, test checklist, and the list of changed files outside Content/Weapons.
+
+---
+
 # NEXT STEPS: read this first (handover for a new Claude session)
 
 Owner: Daksh (dakshSingla1904). Role: guns, shooting, physics, gun sounds, crosshair/scope.
