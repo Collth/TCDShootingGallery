@@ -119,7 +119,8 @@ Pickups (independent of the above):
 |---|---|---|
 | `WeaponTable` | `DT_Weapons` | Data table to use |
 | `bShowWeaponHUD` | true | Create `WBP_HUD` and `WBP_Crosshair`. Turn off if the team has its own HUD. |
-| `bDriveArmsAnimation` | **false** | Hands mode. When true, guns attach to the hand and `ABP_WeaponArms` is applied. When false, guns attach to the camera rig. |
+| `bAttachToHand` | false | Guns attach to `WeaponSocket_*` / `hand_r` instead of the camera rig |
+| `bDriveArmsAnimation` | false | Apply `ABP_WeaponArms` to the arms (only needed if the character's own AnimBP has no weapon pose) |
 | `bShowTracers` | true | Draw bullet tracers |
 | `bArcadeBallistics` | false | Start in Arcade mode (velocity ×0.25) |
 | `ArmsTag` | `WeaponArms` | A SkeletalMeshComponent with this tag is used as the arms. Otherwise the camera's attach parent is used. |
@@ -260,7 +261,7 @@ To see the exact parameter names, open `AC_WeaponSystem` → My Blueprint → Ev
      `py "D:/Projects/TCDShootingGallery/Content/Weapons/Python/BuildWeaponAudio.py"`
      (use your own project path).
   3. Save every asset in the logged `to_save` list **one at a time.**
-  4. **Restart the editor before playing any cue with a Random node** (`SCue_ShellDrop`, `SCue_Ricochet`). See STATUS.md, "Lessons learned".
+  4. **Restart the editor before playing any cue with a Random node** (`SCue_ShellDrop`, `SCue_Ricochet`). A Random node built in the same editor session crashes on first play; loading the cues from disk fixes it.
 - **Caveat:** the script writes sounds to the gun Blueprints, but at spawn `ApplyWeaponData` overwrites them with the `DT_Weapons` sound columns. If you change which sound a gun uses, **update the DT row as well.** A future improvement is to make the script write the DT sound columns too.
 
 ## 8. DT_Weapons / S_WeaponData columns
@@ -281,3 +282,57 @@ For the per-gun values, see PHYSICS.md section 6.
 **Editing tips:**
 - If a `WeaponClass` cell ever shows a `REINST_…` class, refill it with the real class.
 - Class references can be refilled in bulk with editor Python: `DataTableFunctionLibrary` export to JSON, edit, fill from JSON.
+
+
+## 9. Additions after the first integration (ADS, attachments, scope, sway, crouch)
+
+### New and changed assets
+| Asset | What it does |
+|---|---|
+| `Blueprints/BP_TargetKnock` | Spawned on a hit on a `Target`-tagged actor. It wobbles every actor sharing its `TGroupN` tag about the body base for `KnockTime` (1.4 s). It ticks in PostUpdateWork, so it works on top of Level Sequence movement. |
+| `Materials/RT_Scope` | 512×512 RGBA8 render target for the picture-in-picture scope |
+| `Materials/M_ScopeLens` | Unlit, masked lens material (one Custom HLSL node). Shows the RT image, a thin crosshair with thick outer posts, red drop marks (`Drop100`/`Drop200`/`Drop300`, as UV offsets) and a round vignette. |
+| `Input/IA_CycleSight`, `IA_ToggleSilencer`, `IA_ToggleGrip`, `IA_ToggleFlashlight`, `IA_ScopeZoom` (Axis1D), `IA_TogglePiP`, `IA_Crouch` | New actions, mapped in `IMC_Weapons` |
+| `Input/IMC_ADSLook` | Added while aiming: Mouse2D → `IA_MouseLook` and gamepad right stick → `IA_Look`, both with Scalar 0.55 |
+
+### BP_WeaponBase additions
+- **Components:**
+  - `SightMesh` (on `SightMount`), `SilencerMesh` (on `MuzzleMount`), `GripMesh` and `FlashMesh` (on `UnderMount`).
+  - `FlashLight`: spot light, no shadows.
+  - `ScopeCapture`: SceneCapture2D on `SightMount` at the objective, writing `RT_Scope`, capture off by default. Show flags off: Bloom, MotionBlur, AO, Lumen GI, Lumen reflections, SSR, LensFlares.
+  - `ScopeLens`: a 4 cm plane with `M_ScopeLens` at the eyepiece.
+- **State variables:** `SightLevel` (0 iron, 1 = 1.5x, 2 = 2-4x, 3 = 4-8x), `bSilenced`, `bHasGrip`, `bFlashOn`, `ScopeZoomIndex`, `IronSightZ`, `ScopeSightZ`, `EjectPort`, `bEjectsShells`, `ShotDir`, `ShotCone`.
+- **Attachment functions:** `ApplyAttachments`, `InitAttachments` (called at the end of `ApplyWeaponData`; sniper starts with `DefaultSight` 3), `SetSight`, `SetSilencerOn`, `SetGripOn`, `SetFlashOn`. The setters return false if the data table says the part isn't compatible.
+- **Getters:** `GetRecoilMult`, `GetSpreadMult`, `GetSightPoint`, `GetScopeMag`.
+- **Other:** `HandleImpact` now counts `Target`-tagged actors as hits (`CountTargetHit`, `KnockRangeTarget`).
+
+### AC_WeaponSystem additions
+- **ADS:**
+  - `UpdateADS`: AimAlpha blend over 0.15 s; rig moves from `HipLoc` to put `GetSightPoint` on the view axis; FOV blend; PiP on/off.
+  - `FovForMag`.
+  - `UpdateScope` / `DisableOldScope`: capture only while scoped and aiming.
+  - `UpdateDropMarks`: drop angles from `BP_BallisticsManager.ComputeDropAngle` → lens UV offsets.
+  - `UpdateADSLook`: adds or removes `IMC_ADSLook`.
+- **Attachments:**
+  - `CycleSight`, `ToggleSilencer`, `ToggleGrip`, `ToggleFlashlight`, `ApplyAttachmentByName` (pickups; toggles), `ScopeZoomStep` (one step per wheel event, "4x" message, zoom sound), `TogglePiP`.
+  - `GetAttachmentText` (HUD line), `SightName`.
+- **Recoil:** `ApplyRecoil` now multiplies by the gun's `GetRecoilMult` (aim 0.7, grip 0.75). `UpdateViewKick` moves the rig by `KickAmount` + `SwayLoc` / `SwayRot` (camera mode only).
+- **Sway:**
+  - `UpdateSway` / `UpdateSway2`: walk bob, look sway, jump/land and breathing into one spring.
+  - `UpdateBreathCrouch`: scoped drift on the control rotation; Shift hold-breath; crouch.
+  - `UpdateCrouch`, `CrouchCam` (smooth camera on capsule change), `SetCrouchHeld` (from `IA_Crouch`).
+- **Level mode:** `ApplyLevelBallisticsMode` (Arcade if the level name is in `ArcadeLevelNames`).
+
+### BP_WeaponInventory additions
+- Input wrappers `InvCycleSight`, `InvToggleSilencer`, `InvToggleGrip`, `InvToggleFlashlight`, `InvTogglePiP`, `InvScopeZoom`, `InvCrouch`, wired to the new Enhanced Input events.
+- `AttachToRig`.
+
+### UI
+| Widget | Change |
+|---|---|
+| `WBP_HUD` | New `AttachText` line under the gun name |
+| `WBP_Crosshair` | Arms move apart by (SpreadAngle + CurrentSpread)/2 × `SpreadPixelsPerDegree` (12). Hidden while aiming, except with the 1.5x sight (red dot). |
+| `WBP_SniperScope` | Overlay only when aiming a 2-4x/4-8x scope with PiP turned off |
+
+### Tick order (AC_WeaponSystem)
+UpdateRecoil → UpdateArmsAnim → UpdateADS → UpdateSway → UpdateBreathCrouch → CrouchCam → UpdateViewKick → spread decay.

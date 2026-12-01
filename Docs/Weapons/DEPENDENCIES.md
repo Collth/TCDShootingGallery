@@ -2,21 +2,9 @@
 
 ## How this was checked
 
-On **2026-12-01** I ran a real reference check from the live editor through unreal-mcp `AssetTools.get_dependencies`, over all **158 assets** in `/Game/Weapons`. I kept every dependency outside `/Game/Weapons`. I also ran the opposite check (`get_referencers`) to see what outside `/Game/Weapons` points *in*.
+On 2026-12-01 every asset in `/Game/Weapons` (158 at the time) was checked with the Asset Registry's dependency list, keeping every dependency outside `/Game/Weapons`. The referencer list was checked too, to see what outside `/Game/Weapons` points *in*.
 
-Here is a script you can paste into an MCP `execute_tool_script` call to repeat the check:
-
-```python
-import json
-A='editor_toolset.toolsets.asset.AssetTools.'
-def T(n,a): return execute_tool(n, json.dumps(a))['returnValue']
-def run():
-    ext={}
-    for p in T(A+'find_assets', {'folder_path':'/Game/Weapons','name':''}):
-        for d in T(A+'get_dependencies', {'asset_path':p}):
-            if not d.startswith('/Game/Weapons'): ext.setdefault(d,[]).append(p)
-    return {'external':ext}
-```
+To repeat it: in the Content Browser, right-click `Content/Weapons` → **Reference Viewer** or **Size Map**. Or run `unreal.AssetRegistryHelpers.get_asset_registry().get_dependencies(...)` from editor Python.
 
 ## 1. Project content outside Content/Weapons that the weapons system uses
 
@@ -36,6 +24,7 @@ def run():
 | `/Engine/BasicShapes/Cube` | `BP_WeaponTable`, `Pickups/BP_PickupBase` (table top and stands) |
 | `/Engine/BasicShapes/Cylinder` | `BP_BallisticsManager` (tracer instances), `BP_ShellCasing` |
 | `/Engine/BasicShapes/Sphere` | `BP_HitMarker` |
+| `/Engine/BasicShapes/Plane` | `BP_WeaponBase` (`ScopeLens`) |
 | `/Engine/EditorBlueprintResources/StandardMacros` | Most Blueprints (ForEach, IsValid and similar macros) |
 | `/InterchangeAssets/Materials/FBXLegacyPhongSurfaceMaterial` | Parent of the gun and attachment material instances in `Meshes/Guns` and `Meshes/Attachments` (created by the FBX import). Ships with the engine's **Interchange** framework. |
 
@@ -74,7 +63,7 @@ From `TCDShootingGallery.uproject`:
 | **Interchange** | Yes, for the imported material parent. Built in. |
 | `ModelingToolsEditorMode` | No (editor tool) |
 | `GameplayStateTree` | No |
-| `ModelContextProtocol`, `AllToolsets` | **No.** Editor-only tooling used by Claude (unreal-mcp). Not needed to *run* the weapons. Teammates don't need them unless they use Claude with the editor. |
+| `ModelContextProtocol`, `AllToolsets` | **No.** Editor-only AI tooling plugins. Not needed to *run* the weapons. |
 
 Python Editor Script Plugin: needed **only** to re-run `BuildWeaponAudio.py` or the data-table refill scripts. It is not a runtime dependency.
 

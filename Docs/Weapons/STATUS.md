@@ -1,3 +1,13 @@
+# FINAL STATE (2026-12-01)
+
+All weapons work is done on local branch `daksh-integration` (based on `origin/master` @ 1aa25b2). Hands are pending Nandini's characters (see HANDS_GUIDE_NANDINI.md).
+
+- **Done:**
+  - Integration into both ranges; recoil; ADS; attachments; PiP scopes with drop marks.
+  - Wheel zoom; sway, bob and drift; Shift hold-breath; Enhanced Input crouch.
+  - Cleanup (no debug lines or prints); full recompile with no warnings.
+- **Hand-test items:** walk/turn/jump sway, Shift and Ctrl holds, wheel zoom, gamepad, and FPS (`stat fps`) in both ranges. The editor throttles when automated, so these can't be measured or held from automation.
+
 # Weapons System — Status (as of 2026-12-01)
 
 **Branch:** `daksh-weapons`

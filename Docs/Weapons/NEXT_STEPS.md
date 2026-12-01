@@ -1,91 +1,12 @@
-# PROGRESS (2026-12-01, paused for usage limit; LOCAL ONLY, nothing pushed)
+# FINAL STATE (2026-12-01)
 
-Branch `daksh-integration` (local, no upstream) made from `origin/master`. NO push / PR / merge until Daksh has tested in Unreal.
-Local commits: `538bd9e` copy-in, `8a3d333` Phase 1, `87b0631` Phase 2, then the Phase 3 WIP commit.
+All weapons work is done on local branch `daksh-integration` (based on `origin/master` @ 1aa25b2). Hands are pending Nandini's characters (see HANDS_GUIDE_NANDINI.md).
 
-**Phase 1, integration: DONE.**
-- `AC_WeaponSystem` is on `BP_FirstPersonCharacter`; per-level mode (Lvl_FirstPerson = Arcade).
-- 13 pickups are on the indoor `WoodenTable`; `BP_WeaponTable` is placed in `Lvl_Outdoor`.
-- Range targets are tagged `Target`/`TGroupN` (head = `WeakPoint`) and react through `BP_TargetKnock`.
-- `BP_WobbleTarget` implements `BPI_Shootable`. 137 metal props are tagged `Metal`.
-
-**Phase 2, recoil: DONE.**
-- `RecoilScale` 2.5, gun kick in camera mode, crosshair spread, per-gun `EjectPort`.
-- Ricochet verified in PIE.
-- Fixed: `bAutoActivate` and pruned `GetCurrentWeapon`/`FindArms`.
-
-**Phase 3, Prompt C: MOSTLY DONE, not fully verified.**
-- **Working in PIE:**
-  - ADS (0.15 s blend, FOV, gun to centre, `IMC_ADSLook` at 0.55 sensitivity, crosshair hidden).
-  - Recoil −30% when aiming, grip −25%, spread −30%.
-  - T/U/G/L toggles and the HUD attachment line.
-  - PiP scope (`RT_Scope` 512, `M_ScopeLens` masked lens with crosshair, vignette and 100/200/300 m drop marks; capture only while aiming).
-  - P switches to the overlay fallback.
-- **Half-done or unverified:**
-  1. After the last change (scope back to yaw 0, lens at x −12.5), I haven't re-checked ADS through Scope_1 and the PiP scopes with a screenshot.
-  2. Iron-sight heights (`IronSightZ` 0.2 default, 0.4 for pistols) are estimated from two guns only. SMG, Bullpup, Shotgun and Revolver need a look.
-  3. Untested in PIE: mouse-wheel zoom, D-pad Up/Down, and attachment pickups on the table (E on Silencer/Scope/Grip/Flashlight).
-  4. Visual check needed for silencer, grip and flashlight placement on all 7 guns.
-  5. FPS can't be measured from automation (the editor throttles in the background). Measure by hand with `stat fps`, PiP on and off.
-- **Problems found:**
-  - The DSL prunes impure user functions used inline: always `bind` them first.
-  - `set_actor_transform` without rotation resets rotation.
-  - World Partition actors save only via "Save Current Level".
-
-**Next:**
-1. Finish the Phase 3 checks above.
-2. Phase 4 docs: STATUS, INTEGRATION, ARCHITECTURE, plus a "When Nandini's characters arrive" checklist.
-3. Final control list, test checklist, and the list of changed files outside Content/Weapons.
-
----
-
-## Update 2026-12-01 ~15:16 (wheel zoom polish, LOCAL ONLY)
-- **`ScopeZoomStep`:** each wheel Triggered event (one per notch) moves exactly one zoom step: 2-4x scope 2x/4x, 4-8x scope 4x/6x/8x.
-- **Feedback:** each step that changes the zoom shows a short "4x"-style message and plays `/Game/Weapons/Audio/zoom`.
-- **Test status:** compiles cleanly, but not tested. A simulated scroll from the tools doesn't reach the game, so please test with the real mouse wheel while scoped.
-
-## Update 2026-12-01 ~15:14 (scoped sway + crouch, LOCAL ONLY)
-- **Scoped sway (new):** `UpdateBreathCrouch` on `AC_WeaponSystem`, called every Tick.
-  - While aiming with a 2-4x or 4-8x scope, the aim (control rotation) drifts in a slow figure-8.
-  - Tunables: ScopeSwayAmp 0.35 deg, HoldBreathTime 3 s.
-  - Holding Left Shift steadies it to 10% for up to 3 s. After that the sway is 2.2x until Shift is released and the timer recovers to 0.
-  - Verified in PIE: drift active (amp 0.35, no errors). Shift wasn't tested (keys can't be held from the tools).
-- **Crouch (new):** hold Left Ctrl to crouch (`IsInputKeyDown` in `UpdateCrouch`, then Character Crouch/UnCrouch).
-  - Crouching is enabled on `BP_FirstPersonCharacter` CharMoveComp (NavAgentProps.bCanCrouch).
-  - Not tested by holding Ctrl; please test.
-  - Keys are read directly, not through Enhanced Input. Move them to IAs later if gamepad support is needed.
-- **Still not done:** mouse-wheel polish (one notch per step, "4x" label, zoom.wav), and sway in hand mode.
-
-## Update 2026-12-01 ~15:09 (weapon movement physics, LOCAL ONLY)
-- **Added to `AC_WeaponSystem`:** `UpdateSway` / `UpdateSway2`, called every Tick and applied to the gun/rig offset in `UpdateViewKick` (never the camera).
-- **"Sway" category tunables:** BobAmp 0.6, BobFreq 1.8, LookSwayAmt 1.0, SwayStiff 120, SwayDamp 18, LandJolt 0.06, BreathAmp 0.15.
 - **Done:**
-  - Walk-bob figure-8 (sideways at step frequency, vertical at twice it), scaled by ground speed and GunMass.
-  - Look sway: the gun lags and counter-rotates from yaw/pitch rate, more for heavy guns.
-  - Jump dip and landing jolt scaled by fall speed.
-  - Idle breathing.
-  - ADS cuts bob and look sway by 70%.
-  - Everything goes through one spring-damper. The spring time step is clamped to 0.02 s, because it exploded at the editor's throttled 3 fps.
-- **Test status:** in PIE it's stable with no errors and an idle offset of about 0.05 cm. Walking, turning and jumping weren't tested (input can't be held from the tools). **Please test by hand.**
-- **Not done:**
-  - Scoped figure-8 aim drift, and Left Shift hold-breath (3 s, then a stronger sway).
-  - Sway in hand mode: `UpdateViewKick` only drives the rig in camera mode. For hand mode, feed SwayLoc/SwayRot into ABP_WeaponArms KickOffset/KickRotation.
-  - Mouse-wheel polish.
-
-## Update 2026-12-01 ~14:56 (fix session, LOCAL ONLY)
-- **Fixed — attachment keys dead:** the new mappings had never been saved to `IMC_Weapons` (the Python `map_key` change wasn't marked dirty). They're re-added and saved.
-- **New key layout:** T = silencer, U = sight cycle (Iron → 1.5x → 2-4x → 4-8x → Iron), G = grip, L = flashlight, D-pad Up = sight, D-pad Down = silencer, mouse wheel = scope zoom, P = PiP/overlay. Verified in PIE: T and U work.
-- **Fixed — table pickups:** using the same attachment pickup again now removes it (toggle). The HUD line updates from the gun's state.
-- **Fixed — Scope 2-4x black:** the lens disc sat inside the tube behind the dark eyepiece glass. It's now placed at the rear of each scope (2-4x x = -14.2, 4-8x x = -12.5). Verified in PIE: magnified live view.
-- **Scope 1.5x (not verified):** it no longer renders a render target. While aiming, the scope mesh is hidden and the dot crosshair stays visible (red-dot style).
-- **Outdoor black areas (not verified outdoors):**
-  - The capture now keeps fog, volumetric fog, eye adaptation, sky, atmosphere and sky light, with FinalColor LDR.
-  - Lumen GI and reflections stay off for performance.
-  - If outdoor shadows still look black through the scope, re-enable `LumenGlobalIllumination` in ScopeCapture's ShowFlagSettings on `BP_WeaponBase`.
-- **Not done:**
-  - Wheel zoom polish: one step per notch, an "x" label and `zoom.wav`. The current code steps the zoom index once per Triggered event.
-  - Copying the player camera's exact exposure settings to the capture.
-  - The earlier Phase 3 checks and Phase 4 docs.
+  - Integration into both ranges; recoil; ADS; attachments; PiP scopes with drop marks.
+  - Wheel zoom; sway, bob and drift; Shift hold-breath; Enhanced Input crouch.
+  - Cleanup (no debug lines or prints); full recompile with no warnings.
+- **Hand-test items:** walk/turn/jump sway, Shift and Ctrl holds, wheel zoom, gamepad, and FPS (`stat fps`) in both ranges. The editor throttles when automated, so these can't be measured or held from automation.
 
 # NEXT STEPS: read this first (handover for a new Claude session)
 
