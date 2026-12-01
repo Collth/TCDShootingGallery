@@ -39,6 +39,11 @@ Local commits: `538bd9e` copy-in, `8a3d333` Phase 1, `87b0631` Phase 2, then the
 
 ---
 
+## Update 2026-12-01 ~15:16 (wheel zoom polish, LOCAL ONLY)
+- **`ScopeZoomStep`:** each wheel Triggered event (one per notch) moves exactly one zoom step: 2-4x scope 2x/4x, 4-8x scope 4x/6x/8x.
+- **Feedback:** each step that changes the zoom shows a short "4x"-style message and plays `/Game/Weapons/Audio/zoom`.
+- **Test status:** compiles cleanly, but not tested. A simulated scroll from the tools doesn't reach the game, so please test with the real mouse wheel while scoped.
+
 ## Update 2026-12-01 ~15:14 (scoped sway + crouch, LOCAL ONLY)
 - **Scoped sway (new):** `UpdateBreathCrouch` on `AC_WeaponSystem`, called every Tick.
   - While aiming with a 2-4x or 4-8x scope, the aim (control rotation) drifts in a slow figure-8.
