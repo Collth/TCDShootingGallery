@@ -39,6 +39,18 @@ Local commits: `538bd9e` copy-in, `8a3d333` Phase 1, `87b0631` Phase 2, then the
 
 ---
 
+## Update 2026-12-01 ~15:14 (scoped sway + crouch, LOCAL ONLY)
+- **Scoped sway (new):** `UpdateBreathCrouch` on `AC_WeaponSystem`, called every Tick.
+  - While aiming with a 2-4x or 4-8x scope, the aim (control rotation) drifts in a slow figure-8.
+  - Tunables: ScopeSwayAmp 0.35 deg, HoldBreathTime 3 s.
+  - Holding Left Shift steadies it to 10% for up to 3 s. After that the sway is 2.2x until Shift is released and the timer recovers to 0.
+  - Verified in PIE: drift active (amp 0.35, no errors). Shift wasn't tested (keys can't be held from the tools).
+- **Crouch (new):** hold Left Ctrl to crouch (`IsInputKeyDown` in `UpdateCrouch`, then Character Crouch/UnCrouch).
+  - Crouching is enabled on `BP_FirstPersonCharacter` CharMoveComp (NavAgentProps.bCanCrouch).
+  - Not tested by holding Ctrl; please test.
+  - Keys are read directly, not through Enhanced Input. Move them to IAs later if gamepad support is needed.
+- **Still not done:** mouse-wheel polish (one notch per step, "4x" label, zoom.wav), and sway in hand mode.
+
 ## Update 2026-12-01 ~15:09 (weapon movement physics, LOCAL ONLY)
 - **Added to `AC_WeaponSystem`:** `UpdateSway` / `UpdateSway2`, called every Tick and applied to the gun/rig offset in `UpdateViewKick` (never the camera).
 - **"Sway" category tunables:** BobAmp 0.6, BobFreq 1.8, LookSwayAmt 1.0, SwayStiff 120, SwayDamp 18, LandJolt 0.06, BreathAmp 0.15.
