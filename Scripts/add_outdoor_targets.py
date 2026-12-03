@@ -1,4 +1,5 @@
-"""Add scoring humanoid targets and invisible edge walls to Lvl_Outdoor.
+"""Add scoring pop-up targets (BP_PopupTarget) and invisible edge walls to Lvl_Outdoor.
+BP_PopupTarget is built in the editor (Content/OutdoorRange/Targets); this script only places it.
 
 Run with the editor closed:
 UnrealEditor-Cmd.exe TCDShootingGallery.uproject -run=pythonscript -EnablePlugins=PythonScriptPlugin -script="<abs path to this file> <folder with target_humanoid.fbx and its textures>"
@@ -14,8 +15,8 @@ import unreal
 SRC_DIR = sys.argv[1]
 MAP = "/Game/OutdoorRange/Lvl_Outdoor"
 DEST = "/Game/OutdoorRange/Targets"
-DISTANCES_M = [10, 20, 30, 45, 60]   # rows downrange from the PlayerStart
-LATERAL_M = [-6, 0, 6]               # spread across each row
+# (distance from spawn, number of targets). 50 m runs off the round map from this spawn, so 40 m is the far band.
+BANDS_M = [(10, 2), (20, 2), (25, 2), (30, 2), (35, 2), (40, 2), (50, 2)]
 WALL_HEIGHT, WALL_THICKNESS = 1500.0, 100.0
 
 levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -145,15 +146,32 @@ def spawn_mesh(static_mesh, loc, rot):
     return a
 
 
+def line_of_sight(p):
+    """No building between the spawn and p (2D check against building bounds)."""
+    d = math.hypot(p.x - start.x, p.y - start.y)
+    for s in range(100, int(d) - 100, 100):
+        f = s / d
+        if blocked(start.x + (p.x - start.x) * f, start.y + (p.y - start.y) * f, margin=-100.0):  # corners may hide part of a target
+            return False
+    return True
+
+
+# Pop-up targets (BP_PopupTarget: stand 2-4 s, flat 1-3 s, a hit knocks it flat) spread across a 180 degree
+# view in distance bands; evenly spaced by angle inside each band.
+popup_class = lib.load_blueprint_class(f"{DEST}/BP_PopupTarget")
 placed = []
-for dist in DISTANCES_M:
-    for lat in LATERAL_M:
-        p = start + fwd * (dist * 100.0) + right * (lat * 100.0 + (dist % 20) * 15.0)
-        if blocked(p.x, p.y) or off_ground(p.x, p.y):
-            continue
+for dist, count in BANDS_M:
+    spots = []
+    for off in range(-90, 91, 5):
+        a = math.radians(yaw + off)
+        p = start + unreal.Vector(math.cos(a), math.sin(a), 0) * (dist * 100.0)
+        if not blocked(p.x, p.y, margin=150.0) and not off_ground(p.x, p.y) and line_of_sight(p):
+            spots.append(p)
+    for k in range(min(count, len(spots))):
+        p = spots[round(k * (len(spots) - 1) / max(count - 1, 1))] if count > 1 else spots[len(spots) // 2]
         to_player = math.degrees(math.atan2(start.y - p.y, start.x - p.x))
-        t = spawn_mesh(mesh, unreal.Vector(p.x, p.y, base_z), unreal.Rotator(0, 0, to_player - face_yaw))
-        t.set_actor_label(f"Target_{dist}m_{len(placed) + 1}")
+        t = actors.spawn_actor_from_class(popup_class, unreal.Vector(p.x, p.y, g_top), unreal.Rotator(0, 0, to_player - face_yaw))
+        t.set_actor_label(f"PopupTarget_{dist}m_{len(placed) + 1}")
         t.set_folder_path("OutdoorRange/Targets")
         t.tags = ["Target"]
         placed.append(t.get_actor_label())
