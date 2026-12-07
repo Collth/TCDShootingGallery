@@ -29,10 +29,11 @@ A first-person shooting gallery built in **Unreal Engine 5.8** (Blueprints only,
 ## Gameplay systems
 
 ### Weapons (`Content/Weapons`, owner: Daksh)
-One component, `AC_WeaponSystem`, on `BP_FirstPersonCharacter` gives the player:
+One component, `AC_WeaponSystem`, on the player character `BP_MixamoCharacter` (the game mode's default pawn) gives the player:
 - **7 guns** from `DT_Weapons`: Pistol, Revolver, AR, SMG, Bullpup, Shotgun, Sniper, each with full sound sets.
-- **Simulated bullets**: gravity and air drag, speed-based damage falloff, ricochet off surfaces tagged `Metal`, tracers and shell casings.
+- **Simulated bullets**: gravity and air drag, speed-based damage falloff, ricochet off surfaces tagged `Metal`, tracers and shell casings. A shotgun blast counts as one hit per target (pellet damage summed).
 - **Handling**: momentum-based recoil, aim down sights, weapon bob and sway, hold-breath on scopes, crouch.
+- **Feedback**: a short muzzle flash and light (bigger for sniper/shotgun, small when silenced), an "X" hit tick on the crosshair (red = headshot, cyan = ricochet) with a hit sound, and a "+N" score pop-up.
 - **Attachments**: silencers, red dot and 2-4x / 4-8x picture-in-picture scopes, grip, flashlight.
 - **Pickups**: look at an item on the weapon table (`BP_WeaponTable`) and press E.
 
@@ -45,13 +46,15 @@ Full documentation is in [`Docs/Weapons`](Docs/Weapons/README.md).
 - Any actor tagged `Target` or implementing `BPI_Shootable` counts as a hit.
 
 ### Scoring and HUD (owner: Colby)
-- `BP_FirstPersonGameMode` listens to `AC_WeaponSystem.OnTargetHit` and adds points by distance: **1** under 11 m, **2** under 31 m, **3** under 51 m, **4** beyond.
+- `BP_FirstPersonGameMode` listens to `AC_WeaponSystem.OnTargetHit` (`HandleTargetHit`) and adds points by distance: **1** under 11 m, **2** under 31 m, **3** under 51 m, **4** beyond.
+- **Bonuses**: **+2** for a headshot (`bWeakPoint`), **+3** for a ricochet (`bWasRicochet`).
+- It then broadcasts `OnPointsAwarded(Points, Label, HitLocation, bWeakPoint, bWasRicochet)`; `WBP_HUD` shows it as a pop-up such as "+3", "+5 HEADSHOT" or "+6 RICOCHET".
 - The score shows top-left in `WBP_HUD` (DSEG7 digital font, stored in `Content/UI/Fonts`), next to the weapon, ammo and slot readouts.
 
 ### Characters (`Content/Characters`, owner: Nandini)
 - Mixamo male and female characters with rifle animations (`BP_MixamoCharacter`, `ABP_Mixamo`).
 - `BP_ShowroomAvatar` previews the avatars in the main menu.
-- Putting the guns in the characters' hands is pending; see [`Docs/Weapons/HANDS_GUIDE_NANDINI.md`](Docs/Weapons/HANDS_GUIDE_NANDINI.md).
+- The guns are held on a camera rig, not in the characters' hands. Hand mode was tried and reverted: the Mixamo rig is a full third-person body with a third-person rifle pose, so a gun on its hand socket sits out of the first-person view. In first person the character's arms are hidden (`CameraModeHiddenBones` on the `WeaponSystem` component) so nothing pokes into the view. See [`Docs/Weapons/HANDS_GUIDE_NANDINI.md`](Docs/Weapons/HANDS_GUIDE_NANDINI.md) for what a first-person arms setup needs.
 
 ## Controls
 
@@ -129,6 +132,7 @@ Use forward slashes in paths; the commandlet drops backslashes.
 
 ## Known limits
 
-- Guns hang on a camera rig, not in the characters' hands yet.
+- Guns hang on a camera rig, not in the characters' hands (needs a first-person arms pose; see Characters above).
+- Outdoors, the 10 m pop-up on the left edge of the arc stands in front of the 20/25/30 m ones on the same bearing, so they can hide each other.
 - The outdoor range's farthest targets are at 40 m: past that, the line of fire from the spawn runs off the round map.
 - Editing a level with the Python scripts while the editor is open fails, because the editor locks the files.
