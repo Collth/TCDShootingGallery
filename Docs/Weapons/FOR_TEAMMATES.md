@@ -18,7 +18,16 @@ Everything else lives in `Content/Weapons/`.
 | `Content/FirstPerson/Lvl_FirstPerson` (external actor files) | **Tags only**, plus 13 new pickup actors:<br>• The 5 `Target` and 5 `Target_Top` meshes get `Target` + `TGroup1..5`. Bodies get `TargetBase`; heads get `TargetTop`, and their mesh component has `WeakPoint`.<br>• 137 metal props are tagged `Metal`: bullet traps, ceiling baffles, rails, poles, vents, exit door, extinguishers.<br>• 13 `Pickup_*` actors are on the `WoodenTable`, in an outliner folder `Weapons/TablePickups`. | Range targets count as hits, heads are weak points (×2 damage), metal ricochets, and the table offers the weapons. No meshes, lights or sequences were changed. `LS_TargetMarch` still drives the targets. |
 | `Content/OutdoorRange/Lvl_Outdoor` | **Added** one `BP_WeaponTable` actor next to the PlayerStart. | Weapon and attachment pickups outdoors. |
 
-**Nothing else outside `Content/Weapons` was changed:** no project settings, no `IMC_Default`, no menu, no GameMode.
+**Polish pass (2026-12-07, branch `daksh-polish`)** also changed:
+
+| File | Change | Why |
+|---|---|---|
+| `Content/FirstPerson/Blueprints/BP_FirstPersonGameMode` | Hit handling moved into a function `HandleTargetHit(HitInfo)`, bound to `OnTargetHit` at BeginPlay. Colby's distance points are unchanged; added **+2 headshot** and **+3 ricochet**. New dispatcher `OnPointsAwarded(Points, Label, HitLocation, bWeakPoint, bWasRicochet)`. | Bonus points and the "+N" score pop-up in `WBP_HUD`. |
+| `Content/Characters/Mixamo/BP_MixamoCharacter` | `WeaponSystem.CameraModeHiddenBones` = `LeftShoulder`, `RightShoulder`. `bAttachToHand` stays false. | Hides the Mixamo arms in first person so no hand pokes into view. |
+| `Content/FirstPerson/Lvl_FirstPerson` (PlayerStart external actor) + `Scripts/build_shooting_range.py` | PlayerStart moved to (400, -800, -10), yaw -90. | Spawn just in front of the booths, facing the targets with a clear view. |
+| `Content/OutdoorRange/Lvl_Outdoor` | `BP_WeaponTable` moved 3 m directly behind the spawn (yaw 135). | The table was in the firing arc. |
+
+**Nothing else outside `Content/Weapons` was changed:** no project settings, no `IMC_Default`, no menu.
 
 ## 2. Controls
 
@@ -60,6 +69,10 @@ Get Player Pawn → Get Component by Class (AC_WeaponSystem)
 - any actor tagged `Target`.
 
 Misses don't fire it. Use `OnShotFired` to count shots for accuracy.
+
+**Shotgun:** pellet guns fire `OnTargetHit` **once per target per blast**, about 0.25 s after the first pellet lands, with `Damage` summed over the pellets and `bWeakPoint` / `bWasRicochet` set if any pellet qualified.
+
+**Current scoring** (`BP_FirstPersonGameMode.HandleTargetHit`): 1 / 2 / 3 / 4 points for under 11 / 31 / 51 m / beyond, **+2** headshot, **+3** ricochet. It then calls `OnPointsAwarded`, which `WBP_HUD.ShowPoints` uses for the hit tick, the pop-up and the hit sound. Bind `OnPointsAwarded` if you need the final points per hit.
 
 **Other dispatchers on the same component:**
 - `OnShotFired`
@@ -107,7 +120,11 @@ All of these are on the `WeaponSystem` component of the character:
 | Sway tunables | In the `Sway` category. |
 | `RecoilScale` | Recoil strength. |
 
-## 7. When Nandini's characters arrive
+## 7. Nandini's characters (current state)
+
+`BP_MixamoCharacter` is the player (game mode default pawn) and already has the `WeaponSystem` component, crouch, the `WeaponArms` tag and `WeaponSocket_Pistol` / `WeaponSocket_Rifle` sockets.
+
+Hand mode was tried on 2026-12-07 and reverted: with the third-person rifle-idle pose, a gun on the rifle socket sits about 1.2 m beside the first-person camera, so it is out of view. The guns stay on the camera rig and the arms are hidden in first person via `CameraModeHiddenBones`. To get guns into the hands, the character needs a first-person arms pose (arms in front of the camera), then the steps below.
 
 Full step-by-step: **[HANDS_GUIDE_NANDINI.md](HANDS_GUIDE_NANDINI.md)**.
 

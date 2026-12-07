@@ -22,6 +22,7 @@ A portable, data-driven weapon system: add **one component** (`AC_WeaponSystem`)
   - Damage falls off with speed (v²).
   - Ricochet off `Metal`.
   - Tracers and pooled shell casings.
+  - Shotgun: all pellets that hit one target count as **one** hit (damage summed).
 - **Ballistics modes:** Arcade indoors and Realistic outdoors (by level name); B toggles.
 
 **Handling**
@@ -36,6 +37,12 @@ A portable, data-driven weapon system: add **one component** (`AC_WeaponSystem`)
   - Scoped figure-8 drift with Shift to hold breath.
   - Hold-to-crouch with a smoothed camera.
 
+**Feedback**
+- **Muzzle flash:** 0.05 s star flash plus a short point light at the muzzle. Bigger for the sniper, revolver and shotgun; small and dim when silenced.
+- **Hit tick:** an "X" on the crosshair for 0.15 s (white, red for a headshot, cyan for a ricochet) with a 2D hit or headshot sound.
+- **Score pop-up:** "+3", "+5 HEADSHOT", "+6 RICOCHET" rises and fades near the crosshair.
+- **Crosshair:** every style has a thin dark outline so it reads against a bright sky.
+
 **Range integration**
 - **Pickups:** look at a weapon or attachment on the table and press E to take or remove it.
 - **Targets:** marching range targets react to hits and the head counts as a weak point; wobble targets get a physics knock.
@@ -48,7 +55,11 @@ A portable, data-driven weapon system: add **one component** (`AC_WeaponSystem`)
 - `Lvl_Outdoor` outdoor (Realistic).
 - Reached from `Lvl_MainMenu`.
 
-**Pending: hands.** Guns currently hang on a camera rig (camera mode). Once Nandini's characters are in, follow [HANDS_GUIDE_NANDINI.md](HANDS_GUIDE_NANDINI.md).
+**Player character:** `BP_MixamoCharacter` (male/female, chosen in the menu) carries the live `WeaponSystem` component.
+
+**Hands: camera mode.** Hand mode was tried on the Mixamo characters and reverted: their rig is a full third-person body with a third-person rifle pose, so a gun on `WeaponSocket_Rifle` sits about 1.2 m beside the first-person camera, out of view, and hand-mode ADS/sway/kick are not implemented. The guns stay on the camera rig, and the character's arms are hidden in first person (`CameraModeHiddenBones` = `LeftShoulder`, `RightShoulder`). A real guns-in-hands setup needs a first-person arms pose; see [HANDS_GUIDE_NANDINI.md](HANDS_GUIDE_NANDINI.md).
+
+**Known issue:** two "Divide by zero" script warnings are logged once when a level loads (not on shots or weapon switches any more). Harmless; source not yet found.
 
 ## Controls
 

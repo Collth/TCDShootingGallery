@@ -5,7 +5,7 @@ Every path below is relative to `Content/Weapons/` (`/Game/Weapons/` in Unreal),
 ## 1. The big picture
 
 ```
-Any Character (e.g. BP_FirstPersonCharacter)
+Any Character (the player is BP_MixamoCharacter; BP_FirstPersonCharacter also has one, unused)
  └─ AC_WeaponSystem  (ActorComponent, the ONLY thing you add)
       │  BeginPlay: finds Camera + Arms mesh, spawns the rig, attaches it to the camera at (30, 12, -12)
       │  Tick: recoil spring, viewmodel kick, spread decay
@@ -336,3 +336,30 @@ For the per-gun values, see PHYSICS.md section 6.
 
 ### Tick order (AC_WeaponSystem)
 UpdateRecoil → UpdateArmsAnim → UpdateADS → UpdateSway → UpdateBreathCrouch → CrouchCam → UpdateViewKick → spread decay.
+
+## 10. Polish pass (2026-12-07)
+
+### New and changed assets
+| Asset | What it does |
+|---|---|
+| `Materials/M_MuzzleFlash` | Unlit, additive, two-sided star flash (one Custom HLSL node, no textures). Brightness from Custom Primitive Data [0]. Built by `Python/BuildMuzzleFlash.py` (re-runnable, does not save). |
+| `Python/BuildMuzzleFlash.py` | Builds `M_MuzzleFlash`. Run from the Cmd box with PIE stopped, then save the material. |
+
+### BP_WeaponBase
+- **Components:** `MuzzleFlash` (engine Plane, `M_MuzzleFlash`, no collision or shadows, hidden) and `MuzzleLight` (point light, 600 cd, 3.5 m, no shadows, no indirect, hidden), both on `Muzzle`.
+- `ShowMuzzleFlash`: called from `Fire`. Shows both for 0.05 s (timer → `HideMuzzleFlash`). Size ×1.6 when `PelletCount > 1` or `Damage >= 50` (shotgun, revolver, sniper), ×0.35 and dimmer when silenced, ±15% random size.
+- **Pellet merging:** `CountTargetHit` calls `AddPelletHit` when `PelletCount > 1`. It collects hits per target in `PendingPelletHits` (damage summed, weak point / ricochet OR-ed) and plays one hit sound per target. `FlushPelletHits` runs 0.25 s after the blast's first hit and calls `NotifyTargetHit` once per target. Targets already reported go into `ReportedPelletTargets`, so late pellets are ignored. A new blast is detected through `LastFireTime` (`PelletBlastTime`).
+
+### AC_WeaponSystem
+- `PlaySeqOnArms` only plays when `bDriveArmsAnimation` is true and divides by `max(Duration, 0.001)`. This removed the "Divide by zero" warning on every shot and weapon switch, and stops UE5-mannequin montages being sent to other characters' arms.
+- `UpdateSway2` divides by `max(SwMassF, 0.1)`; `SwMassF` now defaults to 1.
+- New setting `CameraModeHiddenBones` (array of names, category Weapons|Hands, empty by default). In camera mode, `ApplyArmsAnimBP` hides these bones on the arms mesh at BeginPlay. `BP_MixamoCharacter` sets `LeftShoulder`, `RightShoulder`.
+
+### UI
+| Widget | Change |
+|---|---|
+| `WBP_HUD` | `HitMarker` ("X", 0.15 s with a small scale punch) and `PointsText` ("+N LABEL", rises and fades over 0.9 s). `ShowPoints(Points, Label, HitLocation, bWeakPoint, bWasRicochet)` is bound to `BP_FirstPersonGameMode.OnPointsAwarded` in Construct; colours: white / red headshot / cyan ricochet (gold "+N" for a plain hit). Plays a 2D hit or headshot sound. Animation runs in the widget's Tick (`HitAge`, `PopAge`). |
+| `WBP_Crosshair` | Bars and dot are rounded boxes with a 1 px dark outline (bars 4 px wide: 2 px white core). New `CircleShadow` dark ring behind `Circle`; `ApplyStyle` shows/hides it with the circle and `ApplySpread` scales it with the circle. |
+
+### Scoring (outside Content/Weapons)
+`BP_FirstPersonGameMode.HandleTargetHit(HitInfo)`: distance points 1/2/3/4 (under 11/31/51 m/beyond), +2 `bWeakPoint`, +3 `bWasRicochet`, then `OnScoreChanged(Score)` and `OnPointsAwarded(...)`.

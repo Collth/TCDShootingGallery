@@ -20,7 +20,8 @@ How to put the weapons into any character and level. Nothing here needs C++ or e
 | `WeaponTable` | `DT_Weapons` | Data table to use |
 | `bShowWeaponHUD` | true | Our HUD, crosshair and scope overlay |
 | `bAttachToHand` | false | true = guns on `hand_r` / sockets (see [HANDS_GUIDE_NANDINI.md](HANDS_GUIDE_NANDINI.md)); false = camera rig |
-| `bDriveArmsAnimation` | false | true = apply `ABP_WeaponArms` to the arms |
+| `bDriveArmsAnimation` | false | true = apply `ABP_WeaponArms` to the arms (and play its fire/reload/equip montages) |
+| `CameraModeHiddenBones` | empty | Camera mode only: bones hidden on the arms mesh at BeginPlay, e.g. `LeftShoulder`, `RightShoulder` for Mixamo, so the character's own arms don't poke into the view |
 | `bModeByLevel` | true | Pick Arcade/Realistic from the level name |
 | `ArcadeLevelNames` | `Lvl_FirstPerson` | Level names that start in Arcade |
 | `bUsePiPScope` | true | Picture-in-picture scopes (P toggles in game) |
@@ -52,7 +53,7 @@ If something clashes with your own mapping context, change it in `IMC_Weapons`.
   - Weak point: give the head mesh *component* the tag `WeakPoint` (×2 damage).
   - Shared wobble: give multi-actor targets a common `TGroupN` tag and tag the body `TargetBase`. `BP_TargetKnock` then wobbles them together, and works on top of Level Sequence movement.
 - **Collision:** targets must block **Visibility**.
-- **Scoring:** bind `OnTargetHit` on the `WeaponSystem` component (see [FOR_TEAMMATES.md](FOR_TEAMMATES.md)).
+- **Scoring:** bind `OnTargetHit` on the `WeaponSystem` component (see [FOR_TEAMMATES.md](FOR_TEAMMATES.md)). Pellet guns report one hit per target per blast. In this project `BP_FirstPersonGameMode.HandleTargetHit` does the scoring and broadcasts `OnPointsAwarded`, which drives the HUD hit tick and pop-up.
 
 ## 5. Metal / ricochet
 Tag props `Metal` (actor or component), or use physical material `PM_Metal`.
@@ -67,9 +68,10 @@ Bounces need all of these:
 
 ## 7. Quick test
 1. **Menu:** Play from `Lvl_MainMenu` → INDOOR. The HUD shows `1 Pistol 2 Assault Rifle 3 Sniper Rifle`.
-2. **Firing:** LMB fires (shell ejects, ammo drops). A target hit wobbles the target; a head hit counts as a weak point.
+2. **Firing:** LMB fires (muzzle flash, shell ejects, ammo drops). A target hit wobbles the target, shows a white "X" tick and a "+N" pop-up; a head hit counts as a weak point (red tick, "+N HEADSHOT", +2 points). A shotgun blast scores once per target.
 3. **Basics:** R reloads · B shows the mode · E on the table takes guns and attachments · T/U/G/L toggle attachments.
 4. **Scope:** RMB aims. With the sniper (4-8x), the scope lens shows the zoomed view; the wheel steps the zoom; P switches to the overlay; holding Shift steadies the drift.
 5. **Movement:** walk, turn, jump and hold Ctrl; the gun bobs and sways and the crouch is smooth.
-6. **Outdoor:** back to the menu → OUTDOOR. Realistic mode, table next to the spawn.
+6. **Outdoor:** back to the menu → OUTDOOR. Realistic mode, table 3 m behind the spawn (turn round), out of the firing arc. Indoors you spawn just in front of the booths facing the targets.
+   Try both avatars: no Mixamo arm or hand should appear in the first-person view.
 7. **Log:** no "Blueprint Runtime Error" in the Output Log.
