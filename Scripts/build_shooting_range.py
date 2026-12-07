@@ -77,6 +77,10 @@ if traps:
     else:
         start.y = lo.y + 200.0 if target.y > center.y else hi.y - 200.0
     yaw = unreal.MathLibrary.find_look_at_rotation(start, unreal.Vector(target.x, target.y, start.z)).yaw
+# Curated spawn (polish pass, 2026-12-07): just in front of the booths, centred on the lanes,
+# facing downrange with a clear view of all marching targets (no partition in the way).
+start = unreal.Vector(400.0, -800.0, -10.0)
+yaw = -90.0
 player_starts = [a for a in actors.get_all_level_actors() if isinstance(a, unreal.PlayerStart)]
 for ps in player_starts:
     ps.set_actor_location_and_rotation(start, unreal.Rotator(0.0, 0.0, yaw), False, True)
